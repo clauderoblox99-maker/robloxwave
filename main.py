@@ -7,7 +7,6 @@ import re
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -24,9 +23,8 @@ JOBS = {}
 OUTPUT_DIR = Path("outputs")
 OUTPUT_DIR.mkdir(exist_ok=True)
 
-# Roblox optimal speed target (same as blokmarket logic)
 ROBLOX_TARGET_SPEED = 2.3
-ROBLOX_PLAYBACK_SPEED = round(1 / ROBLOX_TARGET_SPEED, 4)  # 0.4348
+ROBLOX_PLAYBACK_SPEED = round(1 / ROBLOX_TARGET_SPEED, 4)
 
 
 class ConvertRequest(BaseModel):
@@ -36,33 +34,26 @@ class ConvertRequest(BaseModel):
 def detect_platform(url: str) -> str:
     if "spotify.com" in url:
         return "spotify"
-    elif "soundcloud.com" in url:
+    if "soundcloud.com" in url:
         return "soundcloud"
-    elif "youtube.com" in url or "youtu.be" in url:
+    if "youtube.com" in url or "youtu.be" in url:
         return "youtube"
     return "unknown"
 
 
-def get_search_query(url: str, platform: str) -> str:
-    """For Spotify links, extract title and search YouTube"""
-    if platform in ["youtube", "soundcloud"]:
-        return url  # yt-dlp can handle these directly
-
-    # For Spotify, get track info then search YouTube
+def get_title_from_url(url: str) -> str:
     try:
         result = subprocess.run(
-            ["yt-dlp", "--no-download", "--print", "%(title)s %(uploader)s", url],
+            ["yt-dlp", "--no-download", "--print", "%(artist)s - %(title)s", url],
             capture_output=True, text=True, timeout=30
         )
-        if result.returncode == 0 and result.stdout.strip():
-            title = result.stdout.strip().split("\n")[0]
-            return f"ytsearch1:{title}"
+        if result.returncode == 0:
+            line = result.stdout.strip().split("\n")[0]
+            if line and "NA - NA" not in line:
+                return line.replace("NA - ", "")
     except Exception:
         pass
-
-    # Fallback: extract from URL
-    track_id = url.split("/track/")[-1].split("?")[0] if "/track/" in url else ""
-    return f"ytsearch1:spotify track {track_id}"
+    return ""
 
 
 async def process_job(job_id: str, url: str):
@@ -75,9 +66,17 @@ async def process_job(job_id: str, url: str):
         job["status"] = "downloading"
         job["progress"] = 10
 
-        search_url = get_search_query(url, platform)
+        if platform == "spotify":
+            job["progress"] = 15
+            title = get_title_from_url(url)
+            if not title:
+                title = url.split("/track/")[-1].split("?")[0]
+            search_url = f"ytsearch1:{title}"
+            job["title"] = title
+        else:
+            # YouTube dan SoundCloud langsung
+            search_url = url
 
-        # Download audio
         dl_result = subprocess.run([
             "yt-dlp",
             "-x", "--audio-format", "mp3",
@@ -85,44 +84,42 @@ async def process_job(job_id: str, url: str):
             "--no-playlist",
             "--max-filesize", "50m",
             "-o", str(raw_path),
-            "--print", "%(title)s",
+            "--print", "before_dl:%(title)s",
+            "--default-search", "ytsearch",
             search_url
-        ], capture_output=True, text=True, timeout=120)
+        ], capture_output=True, text=True, timeout=180)
 
         if dl_result.returncode != 0:
-            raise Exception(f"Download failed: {dl_result.stderr}")
+            raise Exception(f"Download failed: {dl_result.stderr[:300]}")
 
-        # Get title from output
-        title_line = dl_result.stdout.strip().split("\n")[0] if dl_result.stdout.strip() else "Unknown Track"
-        job["title"] = title_line
+        lines = [l.strip() for l in dl_result.stdout.strip().split("\n") if l.strip()]
+        if lines:
+            job["title"] = lines[0]
+
         job["progress"] = 50
 
-        # Find downloaded file
         raw_files = list(OUTPUT_DIR.glob(f"{job_id}_raw.*"))
         if not raw_files:
             raise Exception("Downloaded file not found")
         raw_file = raw_files[0]
 
         job["status"] = "processing"
-        job["progress"] = 60
+        job["progress"] = 65
 
-        # FFmpeg: speed up + normalize volume for Roblox
-        # Speed up audio by ROBLOX_TARGET_SPEED so PlaybackSpeed=0.43 sounds normal
         ffmpeg_result = subprocess.run([
             "ffmpeg", "-y",
             "-i", str(raw_file),
             "-filter:a", f"atempo={ROBLOX_TARGET_SPEED},volume=-4dB",
             "-ar", "44100",
-            "-ac", "1",          # mono (Roblox prefers mono)
+            "-ac", "1",
             "-b:a", "128k",
             str(output_path)
-        ], capture_output=True, text=True, timeout=120)
+        ], capture_output=True, text=True, timeout=180)
 
-        # Cleanup raw file
         raw_file.unlink(missing_ok=True)
 
         if ffmpeg_result.returncode != 0:
-            raise Exception(f"FFmpeg failed: {ffmpeg_result.stderr}")
+            raise Exception(f"FFmpeg failed: {ffmpeg_result.stderr[:200]}")
 
         job["progress"] = 100
         job["status"] = "done"
@@ -133,7 +130,6 @@ async def process_job(job_id: str, url: str):
     except Exception as e:
         job["status"] = "error"
         job["error"] = str(e)
-        # Cleanup
         for f in OUTPUT_DIR.glob(f"{job_id}*"):
             f.unlink(missing_ok=True)
 
