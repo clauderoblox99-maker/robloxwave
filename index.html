@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RobloxWave — Roblox Audio Converter</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #7c6fff;
+    --accent2: #a78bfa;
+    --green: #4ade80;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem;
+  }
+
+  /* BG grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,111,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,111,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 600px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+  }
+
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 0.75rem;
+  }
+
+  .logo-icon {
+    width: 40px;
+    height: 40px;
+    background: linear-gradient(135deg, var(--accent), #c084fc);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+  }
+
+  .logo-text {
+    font-size: 26px;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent2), #c084fc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .tagline {
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  /* Platform badges */
+  .platforms {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .badge {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+
+  .badge-green { background: rgba(74,222,128,0.1); color: var(--green); border: 1px solid rgba(74,222,128,0.2); }
+  .badge-orange { background: rgba(251,146,60,0.1); color: #fb923c; border: 1px solid rgba(251,146,60,0.2); }
+  .badge-red { background: rgba(248,113,113,0.1); color: #f87171; border: 1px solid rgba(248,113,113,0.2); }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  /* Input */
+  .input-label {
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 600;
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  .input-wrap {
+    position: relative;
+  }
+
+  .url-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 120px 14px 16px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .url-input:focus { border-color: var(--accent); }
+  .url-input::placeholder { color: var(--muted); }
+
+  .convert-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    border: none;
+    border-radius: 7px;
+    padding: 8px 16px;
+    color: white;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: opacity 0.2s, transform 0.1s;
+    white-space: nowrap;
+  }
+
+  .convert-btn:hover { opacity: 0.9; }
+  .convert-btn:active { transform: translateY(-50%) scale(0.97); }
+  .convert-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Platform detected */
+  .detected {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .detected.show { display: flex; }
+  .detected-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+  /* Preview */
+  .preview {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .preview.show { display: flex; }
+
+  .preview-thumb {
+    width: 52px;
+    height: 52px;
+    border-radius: 8px;
+    background: var(--surface2);
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .preview-thumb-placeholder {
+    width: 52px;
+    height: 52px;
+    border-radius: 8px;
+    background: var(--surface2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+
+  .preview-info { flex: 1; min-width: 0; }
+
+  .preview-title {
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .preview-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* Progress */
+  .progress-wrap {
+    display: none;
+    margin-top: 1.25rem;
+  }
+
+  .progress-wrap.show { display: block; }
+
+  .progress-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+
+  .progress-status { color: var(--accent2); font-weight: 500; }
+  .progress-pct { color: var(--muted); }
+
+  .progress-bar-bg {
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #c084fc);
+    border-radius: 99px;
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  /* Result */
+  .result-card {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .result-card.show { display: block; }
+
+  .result-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--green);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 1rem;
+  }
+
+  .result-title::before {
+    content: '✓';
+    width: 20px;
+    height: 20px;
+    background: rgba(74,222,128,0.15);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 1rem;
+  }
+
+  .info-item {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+
+  .info-item-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 3px;
+  }
+
+  .info-item-value {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent2);
+  }
+
+  /* Script box */
+  .script-box {
+    background: #0d0d16;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 1rem;
+    position: relative;
+  }
+
+  .script-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 6px;
+  }
+
+  .script-code {
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    color: #a78bfa;
+    line-height: 1.6;
+  }
+
+  .copy-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s;
+  }
+
+  .copy-btn:hover { color: var(--text); border-color: var(--accent); }
+
+  .download-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    color: white;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    text-decoration: none;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+
+  .download-btn:hover { opacity: 0.9; }
+  .download-btn:active { transform: scale(0.98); }
+
+  /* Error */
+  .error-box {
+    display: none;
+    background: rgba(248,113,113,0.08);
+    border: 1px solid rgba(248,113,113,0.2);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 13px;
+    color: var(--red);
+    margin-top: 1rem;
+  }
+
+  .error-box.show { display: block; }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 1.5rem;
+  }
+
+  /* Spinner */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+  }
+
+  /* Pulse on logo */
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(124,111,255,0.4); }
+    50% { box-shadow: 0 0 0 8px rgba(124,111,255,0); }
+  }
+  .logo-icon { animation: pulse-glow 3s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="logo">
+      <div class="logo-icon">🌊</div>
+      <span class="logo-text">RobloxWave</span>
+    </div>
+    <p class="tagline">Convert music to Roblox-ready audio in seconds</p>
+    <div class="platforms">
+      <span class="badge badge-green">✓ Spotify</span>
+      <span class="badge badge-orange">✓ SoundCloud</span>
+      <span class="badge badge-red">✓ YouTube</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="input-label">Paste Music Link</label>
+    <div class="input-wrap">
+      <input
+        class="url-input"
+        id="urlInput"
+        type="text"
+        placeholder="https://open.spotify.com/track/..."
+      />
+      <button class="convert-btn" id="convertBtn" onclick="startConvert()">
+        Convert
+      </button>
+    </div>
+
+    <div class="detected" id="detectedPlatform">
+      <div class="detected-dot" id="detectedDot"></div>
+      <span id="detectedText"></span>
+    </div>
+
+    <div class="preview" id="preview">
+      <div class="preview-thumb-placeholder" id="previewThumb">🎵</div>
+      <div class="preview-info">
+        <div class="preview-title" id="previewTitle">Loading...</div>
+        <div class="preview-sub" id="previewSub">Fetching track info...</div>
+      </div>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-header">
+        <span class="progress-status" id="progressStatus">Processing...</span>
+        <span class="progress-pct" id="progressPct">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <div class="error-box" id="errorBox"></div>
+  </div>
+
+  <div class="result-card" id="resultCard">
+    <div class="result-title">Ready for Roblox!</div>
+
+    <div class="info-grid">
+      <div class="info-item">
+        <div class="info-item-label">Roblox PlaybackSpeed</div>
+        <div class="info-item-value" id="resultSpeed">0.4348</div>
+      </div>
+      <div class="info-item">
+        <div class="info-item-label">File Size</div>
+        <div class="info-item-value" id="resultSize">—</div>
+      </div>
+    </div>
+
+    <div class="script-box">
+      <div class="script-label">Roblox Script</div>
+      <button class="copy-btn" onclick="copyScript()">Copy</button>
+      <pre class="script-code" id="scriptCode">
+local sound = script.Parent
+sound.PlaybackSpeed = 0.4348
+sound:Play()</pre>
+    </div>
+
+    <a class="download-btn" id="downloadBtn" href="#" download>
+      ⬇ Download MP3 for Roblox
+    </a>
+  </div>
+
+  <div class="footer">
+    RobloxWave — Not affiliated with Roblox Corporation
+  </div>
+</div>
+
+<script>
+const API_BASE = window.location.origin;
+let pollingInterval = null;
+let currentJobId = null;
+
+const urlInput = document.getElementById('urlInput');
+const convertBtn = document.getElementById('convertBtn');
+const detectedPlatform = document.getElementById('detectedPlatform');
+const detectedDot = document.getElementById('detectedDot');
+const detectedText = document.getElementById('detectedText');
+const preview = document.getElementById('preview');
+const previewTitle = document.getElementById('previewTitle');
+const previewSub = document.getElementById('previewSub');
+const progressWrap = document.getElementById('progressWrap');
+const progressStatus = document.getElementById('progressStatus');
+const progressPct = document.getElementById('progressPct');
+const progressFill = document.getElementById('progressFill');
+const errorBox = document.getElementById('errorBox');
+const resultCard = document.getElementById('resultCard');
+
+const PLATFORMS = {
+  spotify: { label: 'Spotify detected', color: '#4ade80' },
+  youtube: { label: 'YouTube detected', color: '#f87171' },
+  soundcloud: { label: 'SoundCloud detected', color: '#fb923c' },
+};
+
+function detectPlatform(url) {
+  if (url.includes('spotify.com')) return 'spotify';
+  if (url.includes('youtube.com') || url.includes('youtu.be')) return 'youtube';
+  if (url.includes('soundcloud.com')) return 'soundcloud';
+  return null;
+}
+
+urlInput.addEventListener('input', () => {
+  const url = urlInput.value.trim();
+  const platform = detectPlatform(url);
+  if (platform) {
+    const p = PLATFORMS[platform];
+    detectedDot.style.background = p.color;
+    detectedText.textContent = p.label;
+    detectedPlatform.classList.add('show');
+  } else {
+    detectedPlatform.classList.remove('show');
+  }
+});
+
+urlInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') startConvert();
+});
+
+async function startConvert() {
+  const url = urlInput.value.trim();
+  if (!url) return;
+
+  resetUI();
+  convertBtn.disabled = true;
+  convertBtn.innerHTML = '<span class="spinner"></span>';
+
+  // Show preview placeholder
+  preview.classList.add('show');
+  previewTitle.textContent = 'Fetching track info...';
+  previewSub.textContent = detectPlatform(url) || 'Processing';
+
+  try {
+    const res = await fetch(`${API_BASE}/api/convert`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+
+    const job = await res.json();
+    if (!res.ok) throw new Error(job.detail || 'Convert failed');
+
+    currentJobId = job.job_id;
+    progressWrap.classList.add('show');
+    pollJob(job.job_id);
+
+  } catch (err) {
+    showError(err.message);
+    resetBtn();
+  }
+}
+
+function pollJob(jobId) {
+  pollingInterval = setInterval(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/job/${jobId}`);
+      const job = await res.json();
+      updateProgress(job);
+
+      if (job.status === 'done') {
+        clearInterval(pollingInterval);
+        showResult(job);
+        resetBtn();
+      } else if (job.status === 'error') {
+        clearInterval(pollingInterval);
+        showError(job.error || 'Something went wrong');
+        resetBtn();
+      }
+    } catch (e) {
+      clearInterval(pollingInterval);
+      showError('Connection error');
+      resetBtn();
+    }
+  }, 1500);
+}
+
+function updateProgress(job) {
+  const statusMap = {
+    queued: 'Waiting in queue...',
+    downloading: 'Downloading audio...',
+    processing: 'Applying Roblox optimization...',
+    done: 'Done!'
+  };
+
+  progressStatus.textContent = statusMap[job.status] || job.status;
+  progressPct.textContent = job.progress + '%';
+  progressFill.style.width = job.progress + '%';
+
+  if (job.title) {
+    previewTitle.textContent = job.title;
+    previewSub.textContent = 'Processing...';
+  }
+}
+
+function showResult(job) {
+  progressStatus.textContent = 'Done!';
+  progressPct.textContent = '100%';
+  progressFill.style.width = '100%';
+
+  if (job.title) previewTitle.textContent = job.title;
+  previewSub.textContent = 'Ready for Roblox ✓';
+
+  const speed = job.playback_speed || 0.4348;
+  document.getElementById('resultSpeed').textContent = speed;
+  document.getElementById('resultSize').textContent = job.file_size
+    ? (job.file_size / 1024 / 1024).toFixed(2) + ' MB'
+    : '—';
+
+  document.getElementById('scriptCode').textContent =
+    `local sound = script.Parent\nsound.PlaybackSpeed = ${speed}\nsound:Play()`;
+
+  const downloadBtn = document.getElementById('downloadBtn');
+  downloadBtn.href = `${API_BASE}/download/${job.job_id}`;
+
+  resultCard.classList.add('show');
+}
+
+function showError(msg) {
+  errorBox.textContent = '⚠ ' + msg;
+  errorBox.classList.add('show');
+}
+
+function resetUI() {
+  if (pollingInterval) clearInterval(pollingInterval);
+  errorBox.classList.remove('show');
+  resultCard.classList.remove('show');
+  progressWrap.classList.remove('show');
+  preview.classList.remove('show');
+  progressFill.style.width = '0%';
+}
+
+function resetBtn() {
+  convertBtn.disabled = false;
+  convertBtn.innerHTML = 'Convert';
+}
+
+function copyScript() {
+  const code = document.getElementById('scriptCode').textContent;
+  navigator.clipboard.writeText(code).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 2000);
+  });
+}
+</script>
+</body>
+</html>
