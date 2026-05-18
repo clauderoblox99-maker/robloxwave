@@ -24,7 +24,10 @@ OUTPUT_DIR = Path("outputs")
 OUTPUT_DIR.mkdir(exist_ok=True)
 
 ROBLOX_TARGET_SPEED = 2.3
-ROBLOX_PLAYBACK_SPEED = round(1 / ROBLOX_TARGET_SPEED, 4)
+ROBLOX_PLAYBACK_SPEED = round(1 / ROBLOX_TARGET_SPEED, 4)  # 0.4348
+
+# atempo max 2.0 per filter, jadi chain: 2.0 * 1.15 = 2.3
+ATEMPO_CHAIN = "atempo=2.0,atempo=1.15,volume=-4dB"
 
 
 class ConvertRequest(BaseModel):
@@ -58,7 +61,7 @@ def get_title_from_url(url: str) -> str:
 
 async def process_job(job_id: str, url: str):
     job = JOBS[job_id]
-    output_path = OUTPUT_DIR / f"{job_id}.mp3"
+    output_path = OUTPUT_DIR / f"{job_id}.ogg"
     raw_path = OUTPUT_DIR / f"{job_id}_raw.%(ext)s"
 
     try:
@@ -74,7 +77,6 @@ async def process_job(job_id: str, url: str):
             search_url = f"ytsearch1:{title}"
             job["title"] = title
         else:
-            # YouTube dan SoundCloud langsung
             search_url = url
 
         dl_result = subprocess.run([
@@ -106,13 +108,15 @@ async def process_job(job_id: str, url: str):
         job["status"] = "processing"
         job["progress"] = 65
 
+        # FFmpeg: chain atempo 2.0*1.15=2.3x + output OGG
         ffmpeg_result = subprocess.run([
             "ffmpeg", "-y",
             "-i", str(raw_file),
-            "-filter:a", f"atempo={ROBLOX_TARGET_SPEED},volume=-4dB",
+            "-filter:a", ATEMPO_CHAIN,
             "-ar", "44100",
-            "-ac", "1",
-            "-b:a", "128k",
+            "-ac", "2",           # stereo untuk OGG
+            "-c:a", "libvorbis",  # OGG codec
+            "-q:a", "4",          # kualitas OGG (0-10, 4 = ~128kbps)
             str(output_path)
         ], capture_output=True, text=True, timeout=180)
 
@@ -172,12 +176,12 @@ async def get_job(job_id: str):
 async def download(job_id: str):
     if job_id not in JOBS:
         raise HTTPException(404, "Job not found")
-    path = OUTPUT_DIR / f"{job_id}.mp3"
+    path = OUTPUT_DIR / f"{job_id}.ogg"
     if not path.exists():
         raise HTTPException(404, "File not found")
     title = JOBS[job_id].get("title", "robloxwave_audio")
     safe_title = re.sub(r'[^\w\s-]', '', title).strip()[:50]
-    return FileResponse(path, media_type="audio/mpeg", filename=f"{safe_title}_roblox.mp3")
+    return FileResponse(path, media_type="audio/ogg", filename=f"{safe_title}_roblox.ogg")
 
 
 @app.get("/")
